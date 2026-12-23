@@ -903,4 +903,6 @@
   color: var(--gold-soft);
   cursor: pointer;
 }
+.mini-player-volume { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.5rem; font-size: 0.8rem; }
+.mini-player-volume input { flex: 1; min-width: 0; accent-color: var(--gold); cursor: pointer; }
 .mini-player-controls button:hover { background: rgba(203, 161, 53, 0.15); }

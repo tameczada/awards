@@ -114,6 +114,18 @@
   mp.audio.addEventListener('play', () => { mp.play.textContent = '⏸\uFE0E'; });
   mp.audio.addEventListener('pause', () => { mp.play.textContent = '▶\uFE0E'; });
   mp.audio.addEventListener('ended', () => selectTrack(trackIndex + 1, true));
+  // volume: fica salvo no navegador pra não voltar ao padrão a cada recarga
+  const volumeInput = document.getElementById('mp-volume');
+  try {
+    const saved = localStorage.getItem('mp_volume');
+    if (saved !== null) volumeInput.value = saved;
+  } catch (e) { /* sem localStorage, usa o padrão */ }
+  mp.audio.volume = volumeInput.value / 100;
+  volumeInput.addEventListener('input', () => {
+    mp.audio.volume = volumeInput.value / 100;
+    try { localStorage.setItem('mp_volume', volumeInput.value); } catch (e) { /* ignora */ }
+  });
+
   loadTracks();
   setInterval(loadTracks, 60000);
 
