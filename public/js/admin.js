@@ -86,7 +86,7 @@
       // assim o admin vê a categoria trocando sem precisar dar refresh
       if (!autoAdvancePollStarted) {
         autoAdvancePollStarted = true;
-        setInterval(() => loadCategoriesAdmin({ silent: true }), 8000);
+        setInterval(() => loadCategoriesAdmin({ silent: true, poll: true }), 8000);
       }
     } catch {
       logout();
@@ -572,12 +572,25 @@
   });
 
   // ===== CATEGORIAS: LISTAGEM =====
-  async function loadCategoriesAdmin({ silent = false } = {}) {
+  // enquanto tem opções abertas ou o modal aberto, o refresh automático não
+  // redesenha a lista, pra não fechar nada nem apagar o que está sendo digitado
+  const isEditing = () => !!openCatId || els.modal.classList.contains('open');
+
+  async function loadCategoriesAdmin({ silent = false, poll = false } = {}) {
+    if (poll && isEditing()) return loadAutoAdvanceStatus();
     if (!silent) els.catList.innerHTML = `<div class="loading-state"><div class="spinner"></div>Carregando…</div>`;
     try {
-      categoriesCache = await api('/admin/categories');
+      const fresh = await api('/admin/categories');
+      if (poll && isEditing()) return; // abriu algo enquanto a resposta chegava
+      categoriesCache = fresh;
       renderQueue();
+      // guarda o painel aberto pra ele não piscar/fechar durante o redesenho
+      const openBody = openCatId ? $(`cat-body-${openCatId}`) : null;
       renderCategoriesAdmin();
+      if (openBody) {
+        const placeholder = $(`cat-body-${openCatId}`);
+        if (placeholder) placeholder.replaceWith(openBody);
+      }
       await loadAutoAdvanceStatus();
       // reabre o painel que estava expandido antes do refresh, se ainda existir
       if (openCatId && categoriesCache.some((c) => c.id === openCatId)) {
@@ -978,7 +991,13 @@
   }
 
   els.modalClose.addEventListener('click', () => els.modal.classList.remove('open'));
-  els.modal.addEventListener('click', (e) => { if (e.target === els.modal) els.modal.classList.remove('open'); });
+  // só fecha se o clique começou E terminou no fundo — arrastar pra selecionar
+  // um texto e soltar fora do modal não fecha mais
+  let pressedOnOverlay = false;
+  els.modal.addEventListener('mousedown', (e) => { pressedOnOverlay = e.target === els.modal; });
+  els.modal.addEventListener('click', (e) => {
+    if (pressedOnOverlay && e.target === els.modal) els.modal.classList.remove('open');
+  });
 
   els.catForm.addEventListener('submit', async (e) => {
     e.preventDefault();
