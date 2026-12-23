@@ -63,7 +63,6 @@
   }
 
   // ===== AUTH =====
-  let refreshing = false;
   function logout() {
     token = null;
     localStorage.removeItem('admin_token');
@@ -86,11 +85,7 @@
       // assim o admin vê a categoria trocando sem precisar dar refresh
       if (!autoAdvancePollStarted) {
         autoAdvancePollStarted = true;
-        setInterval(() => {
-          if (document.hidden || refreshing || openCatId) return; // painel aberto: não mexe na tela
-          refreshing = true;
-          loadCategoriesAdmin({ silent: true }).finally(() => { refreshing = false; });
-        }, 8000);
+        setInterval(() => loadCategoriesAdmin({ silent: true }), 8000);
       }
     } catch {
       logout();
@@ -198,6 +193,9 @@
       // tipografia
       if (window.applyVotacaoFont) window.applyVotacaoFont(s.font_pair);
       renderFontSwatches(s.font_pair || 'classic');
+
+      // imagem de fundo própria do dashboard
+      renderDashboardBg(s.dashboard_custom_bg_url);
 
       // fundo do dashboard = imagem da categoria em foco (desfocada)
       $('dashboard-bg-toggle').checked = !!s.dashboard_bg_from_card;
@@ -483,42 +481,61 @@
     }
   });
 
+  // ===== IMAGEM DE FUNDO DO DASHBOARD =====
+  function renderDashboardBg(url) {
+    const preview = $('dashboard-custom-bg-preview');
+    preview.style.backgroundImage = url ? `url('${url}')` : '';
+    preview.textContent = url ? '' : 'Nenhuma imagem definida ainda';
+    $('dashboard-custom-bg-remove').style.display = url ? 'inline-block' : 'none';
+  }
+
+  $('dashboard-custom-bg-upload').addEventListener('change', async (e) => {
+    const input = e.target;
+    const file = input.files[0];
+    if (!file) return;
+    const status = $('dashboard-custom-bg-status');
+    status.textContent = 'Enviando imagem…';
+    try {
+      const fd = new FormData();
+      fd.append('image', file);
+      const data = await api('/admin/settings/dashboard-background', { method: 'POST', body: fd });
+      renderDashboardBg(data.dashboard_custom_bg_url);
+      status.textContent = 'Fundo do dashboard atualizado ✓';
+      showToast('Imagem do dashboard atualizada!');
+    } catch (err) {
+      status.textContent = '';
+      showToast(err.message, true);
+    } finally {
+      input.value = '';
+    }
+  });
+
+  $('dashboard-custom-bg-remove').addEventListener('click', async () => {
+    try {
+      await api('/admin/settings/dashboard-background', { method: 'DELETE' });
+      renderDashboardBg(null);
+      $('dashboard-custom-bg-status').textContent = '';
+      showToast('Imagem do dashboard removida.');
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
   // ===== CATEGORIAS: LISTAGEM =====
   async function loadCategoriesAdmin({ silent = false } = {}) {
     if (!silent) els.catList.innerHTML = `<div class="loading-state"><div class="spinner"></div>Carregando…</div>`;
     try {
-      const fresh = await api('/admin/categories');
-      if (silent) {
-        // polling automático: não mexe na tela se o admin está editando
-        // (modal aberto ou digitando num campo) ou se nada mudou
-        const ae = document.activeElement;
-        const editing = els.modal.classList.contains('open')
-          || (ae && els.catList.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName));
-        const unchanged = JSON.stringify(fresh) === JSON.stringify(categoriesCache);
-        if (editing || unchanged) {
-          if (!editing) await loadAutoAdvanceStatus();
-          return;
-        }
-      }
-      categoriesCache = fresh;
-      // guarda o conteúdo do painel aberto pra não piscar vazio durante o re-render
-      const prevBody = openCatId ? $(`cat-body-${openCatId}`) : null;
-      const prevHtml = prevBody ? prevBody.innerHTML : '';
-      const prevScroll = window.scrollY;
+      categoriesCache = await api('/admin/categories');
       renderQueue();
       renderCategoriesAdmin();
+      await loadAutoAdvanceStatus();
+      // reabre o painel que estava expandido antes do refresh, se ainda existir
       if (openCatId && categoriesCache.some((c) => c.id === openCatId)) {
         const body = $(`cat-body-${openCatId}`);
         if (body) {
           body.classList.add('open');
-          if (prevHtml) body.innerHTML = prevHtml;
-          window.scrollTo(0, prevScroll);
+          await renderCategoryBody(openCatId, body);
         }
-      }
-      await loadAutoAdvanceStatus();
-      if (openCatId && categoriesCache.some((c) => c.id === openCatId)) {
-        const body = $(`cat-body-${openCatId}`);
-        if (body) await renderCategoryBody(openCatId, body);
       }
     } catch (err) {
       els.catList.innerHTML = `<div class="empty-state"><h3>Erro ao carregar</h3><p>${escapeHtml(err.message)}</p></div>`;
@@ -1152,4 +1169,6 @@
     }
   });
 
+  checkSession();
+  if (!token) els.authScreen.style.display = 'flex';
 })();

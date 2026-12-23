@@ -16,6 +16,9 @@
       if (window.applyVotacaoFont) window.applyVotacaoFont(s.font_pair);
       dashboardBgFromCard = !!s.dashboard_bg_from_card;
       dashboardShowVoters = !!s.dashboard_show_voters;
+      const customBg = document.getElementById('dash-bg-custom');
+      const wantedBg = s.dashboard_custom_bg_url ? `url("${s.dashboard_custom_bg_url}")` : '';
+      if (customBg && customBg.style.backgroundImage !== wantedBg) customBg.style.backgroundImage = wantedBg;
       curtainSoundEnabled = s.dashboard_curtain_sound_enabled !== false;
       // a cortina em si (mostrar ou pular direto pros cards) só é decidida uma
       // vez, no carregamento inicial da página — ligar/desligar no meio de uma
@@ -587,6 +590,7 @@
       try {
         const msg = JSON.parse(event.data);
         if (msg.type === 'update') fetchSnapshot();
+        else if (msg.type === 'settings') loadSettings();
         else if (msg.type === 'vote_toast') showVoteToast(msg);
       } catch (e) { /* ignora mensagens malformadas */ }
     });

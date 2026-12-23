@@ -1,5 +1,6 @@
 -- =====================================================
 -- SISTEMA DE VOTACAO POR CATEGORIA - SCHEMA SUPABASE
+-- Rode este script inteiro no SQL Editor do Supabase
 -- =====================================================
 
 -- extensao para gerar UUID
@@ -53,10 +54,13 @@ alter table site_settings add column if not exists dashboard_show_voters boolean
 -- toda vez que um voto chega — desligado por padrão
 alter table site_settings add column if not exists dashboard_show_vote_toasts boolean not null default false;
 
--- cortina de abertura do dashboard e a música que toca junto —
+-- cortina de abertura do dashboard e a música/fanfarra que toca junto —
 -- default true pra manter o comportamento atual em quem já tinha o site rodando
 alter table site_settings add column if not exists dashboard_curtain_enabled boolean not null default true;
 alter table site_settings add column if not exists dashboard_curtain_sound_enabled boolean not null default true;
+
+-- imagem de fundo própria do dashboard ao vivo (enviada no painel admin)
+alter table site_settings add column if not exists dashboard_custom_bg_url text;
 
 -- =====================================================
 -- TABELA: dashboard_config

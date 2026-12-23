@@ -182,11 +182,21 @@
         </div>
         <button type="button" class="link-btn" id="dashboard-token-regenerate" style="margin-top:0.8rem">Gerar novo token (invalida o link atual)</button>
 
+        <h4 style="margin:1.6rem 0 0.4rem">Imagem de fundo do dashboard</h4>
+        <p class="panel-hint">Escolha a imagem que você quiser para aparecer atrás dos cards (até 5 MB).</p>
+        <div class="bg-preview" id="dashboard-custom-bg-preview"></div>
+        <label class="upload-label">
+          <input type="file" id="dashboard-custom-bg-upload" accept="image/*" hidden />
+          <span class="btn btn-ghost">Escolher imagem…</span>
+        </label>
+        <button type="button" class="link-btn" id="dashboard-custom-bg-remove" style="display:none; margin-left:0.8rem">Remover imagem</button>
+        <p class="upload-status" id="dashboard-custom-bg-status"></p>
+
         <label class="toggle-row" style="margin-top:1.2rem">
           <input type="checkbox" id="dashboard-bg-toggle" />
           Usar a imagem da categoria em foco como fundo do dashboard (desfocada)
         </label>
-        <p class="panel-hint">Só tem efeito com uma categoria em foco (não no modo "mostrar todas") e quando essa categoria tem imagem cadastrada.</p>
+        <p class="panel-hint">Só tem efeito com uma categoria em foco (não no modo "mostrar todas") e quando essa categoria tem imagem cadastrada. Nesses momentos ela aparece no lugar da sua imagem de fundo.</p>
 
         <label class="toggle-row" style="margin-top:1.2rem">
           <input type="checkbox" id="dashboard-voters-toggle" />
@@ -338,6 +348,6 @@
 <div class="toast" id="admin-toast"></div>
 
 <script src="/js/themes.js"></script>
-<script src="/js/admin.js?v=3"></script>
+<script src="/js/admin.js?v=2"></script>
 </body>
 </html>

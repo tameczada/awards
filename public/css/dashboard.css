@@ -4,6 +4,17 @@
   padding-bottom: 3.2rem; /* espaço pra tarjinha "a seguir" fixa não cobrir o último card */
 }
 
+/* ===== IMAGEM DE FUNDO PRÓPRIA (Configurações → Dashboard ao vivo) ===== */
+.dash-bg-custom {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-size: cover;
+  background-position: center;
+  filter: brightness(0.6); /* escurece um pouco pra os textos continuarem legíveis */
+  pointer-events: none;
+}
+
 /* ===== FUNDO DESFOCADO (imagem da categoria em foco, opcional) ===== */
 .dash-bg-blur {
   position: fixed;

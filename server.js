@@ -615,6 +615,37 @@ app.post('/api/admin/settings/background', authRequired, upload.single('image'),
   }
 });
 
+// imagem de fundo própria do dashboard ao vivo
+async function saveDashboardBackground(url) {
+  const { data, error } = await supabase
+    .from('site_settings')
+    .update({ dashboard_custom_bg_url: url, updated_at: new Date().toISOString() })
+    .eq('id', 1)
+    .select()
+    .single();
+  if (error) throw error;
+  broadcastDashboard({ type: 'settings' }); // o dashboard aberto troca na hora
+  return data;
+}
+
+app.post('/api/admin/settings/dashboard-background', authRequired, upload.single('image'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Nenhuma imagem enviada' });
+  try {
+    const url = await uploadImage(req.file, 'dashboard-backgrounds');
+    res.json(await saveDashboardBackground(url));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/admin/settings/dashboard-background', authRequired, async (req, res) => {
+  try {
+    res.json(await saveDashboardBackground(null));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // =====================================================
 // ADMIN: CATEGORIAS
 // =====================================================
