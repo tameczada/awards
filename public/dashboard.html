@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500;1,9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="/css/style.css" />
-<link rel="stylesheet" href="/css/dashboard.css?v=6" />
+<link rel="stylesheet" href="/css/dashboard.css?v=7" />
 </head>
 <body class="dashboard-body">
 
@@ -39,6 +39,16 @@
       <div class="loading-state"><div class="spinner"></div>Carregando…</div>
     </div>
   </div>
+</div>
+
+<div id="mini-player" class="mini-player" style="display:none">
+  <span class="mini-player-title" id="mp-title"></span>
+  <div class="mini-player-controls">
+    <button type="button" id="mp-prev" title="Anterior" aria-label="Anterior">⏮&#xFE0E;</button>
+    <button type="button" id="mp-play" title="Tocar/Pausar" aria-label="Tocar ou pausar">▶&#xFE0E;</button>
+    <button type="button" id="mp-next" title="Próxima" aria-label="Próxima">⏭&#xFE0E;</button>
+  </div>
+  <audio id="mp-audio" preload="none"></audio>
 </div>
 
 <div id="token-gate" class="token-gate">
@@ -87,6 +97,6 @@
 </div>
 
 <script src="/js/themes.js"></script>
-<script src="/js/dashboard.js?v=5"></script>
+<script src="/js/dashboard.js?v=6"></script>
 </body>
 </html>

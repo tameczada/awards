@@ -647,6 +647,69 @@ app.delete('/api/admin/settings/dashboard-background', authRequired, async (req,
 });
 
 // =====================================================
+// MÚSICAS DO DASHBOARD (ficam na pasta "music" do Storage, sem tabela no banco)
+// =====================================================
+const AUDIO_EXTS = ['mp3', 'ogg', 'wav', 'm4a'];
+const AUDIO_TYPES = { mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav', m4a: 'audio/mp4' };
+const audioUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024 }, // 15MB
+  fileFilter: (req, file, cb) => {
+    const ext = file.originalname.split('.').pop().toLowerCase();
+    if (!AUDIO_EXTS.includes(ext)) return cb(new Error('Envie um áudio MP3, OGG, WAV ou M4A'));
+    cb(null, true);
+  },
+});
+
+app.get('/api/music', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const { data, error } = await supabase.storage.from(BUCKET).list('music', { limit: 200, sortBy: { column: 'name', order: 'asc' } });
+  if (error) return res.status(500).json({ error: error.message });
+  const tracks = (data || [])
+    .filter((f) => AUDIO_EXTS.includes(f.name.split('.').pop().toLowerCase()))
+    .map((f) => ({
+      file: f.name,
+      // o nome é salvo como "<data do envio>-Nome_da_musica.mp3"
+      title: f.name.replace(/^\d+-/, '').replace(/\.[^.]+$/, '').replace(/_/g, ' '),
+      url: supabase.storage.from(BUCKET).getPublicUrl(`music/${f.name}`).data.publicUrl,
+    }));
+  res.json(tracks);
+});
+
+app.post('/api/admin/music', authRequired, audioUpload.single('audio'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Nenhuma música enviada' });
+  try {
+    // o multer entrega o nome em latin1; converte pra não estragar os acentos
+    const original = Buffer.from(req.file.originalname, 'latin1').toString('utf8');
+    const ext = original.split('.').pop().toLowerCase();
+    const base = original
+      .replace(/\.[^.]+$/, '')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '') // o Storage não aceita acentos no nome
+      .replace(/[^A-Za-z0-9-]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 80) || 'musica';
+    const { error } = await supabase.storage.from(BUCKET).upload(`music/${Date.now()}-${base}.${ext}`, req.file.buffer, {
+      contentType: AUDIO_TYPES[ext],
+      upsert: false,
+    });
+    if (error) throw error;
+    broadcastDashboard({ type: 'music' });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/admin/music/:file', authRequired, async (req, res) => {
+  const { file } = req.params;
+  if (!/^[A-Za-z0-9_.-]+$/.test(file)) return res.status(400).json({ error: 'Arquivo inválido' });
+  const { error } = await supabase.storage.from(BUCKET).remove([`music/${file}`]);
+  if (error) return res.status(500).json({ error: error.message });
+  broadcastDashboard({ type: 'music' });
+  res.json({ success: true });
+});
+
+// =====================================================
 // ADMIN: CATEGORIAS
 // =====================================================
 
@@ -1209,7 +1272,7 @@ app.use((req, res, next) => {
 
 app.use((err, req, res, next) => {
   console.error(err);
-  if (err instanceof multer.MulterError || err.message === 'Apenas imagens são permitidas') {
+  if (err instanceof multer.MulterError || err.message === 'Apenas imagens são permitidas' || err.message.startsWith('Envie um áudio')) {
     return res.status(400).json({ error: err.message });
   }
   res.status(500).json({ error: 'Erro interno do servidor' });

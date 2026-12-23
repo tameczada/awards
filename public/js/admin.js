@@ -81,6 +81,7 @@
       loadSettingsAdmin();
       loadDashboardLink();
       loadTwitchConfig();
+      loadMusic();
       // atualiza sozinho enquanto a fila automática estiver avançando —
       // assim o admin vê a categoria trocando sem precisar dar refresh
       if (!autoAdvancePollStarted) {
@@ -516,6 +517,55 @@
       renderDashboardBg(null);
       $('dashboard-custom-bg-status').textContent = '';
       showToast('Imagem do dashboard removida.');
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  // ===== MÚSICAS DO DASHBOARD =====
+  async function loadMusic() {
+    const list = $('music-list');
+    try {
+      const tracks = await api('/music');
+      list.innerHTML = tracks.length
+        ? tracks.map((t) => `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:0.5rem 0; border-bottom:1px solid var(--line)">
+            <span>🎵 ${escapeHtml(t.title)}</span>
+            <button type="button" class="icon-btn danger" data-music-file="${t.file}">Excluir</button>
+          </div>`).join('')
+        : '<p class="panel-hint">Nenhuma música enviada ainda.</p>';
+    } catch (err) {
+      list.innerHTML = `<p class="panel-hint">${escapeHtml(err.message)}</p>`;
+    }
+  }
+
+  $('music-upload').addEventListener('change', async (e) => {
+    const input = e.target;
+    const files = Array.from(input.files);
+    const status = $('music-status');
+    let sent = 0;
+    for (const [i, file] of files.entries()) {
+      status.textContent = `Enviando ${i + 1} de ${files.length}: ${file.name}…`;
+      try {
+        const fd = new FormData();
+        fd.append('audio', file);
+        await api('/admin/music', { method: 'POST', body: fd });
+        sent += 1;
+      } catch (err) {
+        showToast(`${file.name}: ${err.message}`, true);
+      }
+    }
+    status.textContent = files.length ? `${sent} de ${files.length} música(s) enviada(s)` : '';
+    input.value = '';
+    loadMusic();
+  });
+
+  $('music-list').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-music-file]');
+    if (!btn || !confirm('Excluir essa música?')) return;
+    try {
+      await api(`/admin/music/${encodeURIComponent(btn.dataset.musicFile)}`, { method: 'DELETE' });
+      loadMusic();
     } catch (err) {
       showToast(err.message, true);
     }

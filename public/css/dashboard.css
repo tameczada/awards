@@ -869,3 +869,38 @@
   .dash-next-bar { animation: none; }
   .dash-option.stagger-in { animation: none; opacity: 1; }
 }
+
+/* ===== MINIPLAYER DE MÚSICA ===== */
+.mini-player {
+  position: fixed;
+  left: 1rem;
+  bottom: 4rem; /* acima da tarjinha "a seguir" */
+  z-index: 90; /* abaixo da cortina e dos popups */
+  width: 220px;
+  padding: 0.6rem 0.8rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+.mini-player-title {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--cream);
+}
+.mini-player-controls { display: flex; justify-content: center; gap: 0.6rem; margin-top: 0.4rem; }
+.mini-player-controls button {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--gold);
+  background: transparent;
+  color: var(--gold-soft);
+  cursor: pointer;
+}
+.mini-player-controls button:hover { background: rgba(203, 161, 53, 0.15); }

@@ -68,6 +68,55 @@
   els.gate.style.display = 'none';
   els.root.style.display = 'block';
 
+  // ===== miniplayer de música =====
+  const mp = {
+    box: document.getElementById('mini-player'),
+    audio: document.getElementById('mp-audio'),
+    title: document.getElementById('mp-title'),
+    play: document.getElementById('mp-play'),
+  };
+  let tracks = [];
+  let trackIndex = 0;
+
+  function selectTrack(index, autoplay) {
+    trackIndex = (index + tracks.length) % tracks.length;
+    mp.audio.src = tracks[trackIndex].url;
+    mp.title.textContent = tracks[trackIndex].title;
+    if (autoplay) mp.audio.play().catch(() => {});
+  }
+
+  async function loadTracks() {
+    try {
+      const res = await fetch('/api/music', { cache: 'no-store' });
+      if (!res.ok) return;
+      const list = await res.json();
+      const currentFile = tracks[trackIndex] && tracks[trackIndex].file;
+      tracks = list;
+      mp.box.style.display = tracks.length ? 'block' : 'none';
+      if (!tracks.length) {
+        mp.audio.pause();
+        mp.audio.removeAttribute('src');
+        return;
+      }
+      // se a música atual continua na lista, não interrompe o que está tocando
+      const idx = tracks.findIndex((t) => t.file === currentFile);
+      if (idx !== -1) trackIndex = idx;
+      else selectTrack(0, !mp.audio.paused);
+    } catch (e) { /* tenta de novo no próximo ciclo */ }
+  }
+
+  mp.play.addEventListener('click', () => {
+    if (mp.audio.paused) mp.audio.play().catch(() => {});
+    else mp.audio.pause();
+  });
+  document.getElementById('mp-prev').addEventListener('click', () => selectTrack(trackIndex - 1, !mp.audio.paused));
+  document.getElementById('mp-next').addEventListener('click', () => selectTrack(trackIndex + 1, !mp.audio.paused));
+  mp.audio.addEventListener('play', () => { mp.play.textContent = '⏸\uFE0E'; });
+  mp.audio.addEventListener('pause', () => { mp.play.textContent = '▶\uFE0E'; });
+  mp.audio.addEventListener('ended', () => selectTrack(trackIndex + 1, true));
+  loadTracks();
+  setInterval(loadTracks, 60000);
+
   // ===== cortina de abertura =====
   els.curtainOverlay.style.display = 'flex';
 
@@ -591,6 +640,7 @@
         const msg = JSON.parse(event.data);
         if (msg.type === 'update') fetchSnapshot();
         else if (msg.type === 'settings') loadSettings();
+        else if (msg.type === 'music') loadTracks();
         else if (msg.type === 'vote_toast') showVoteToast(msg);
       } catch (e) { /* ignora mensagens malformadas */ }
     });

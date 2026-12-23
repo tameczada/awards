@@ -224,6 +224,17 @@
       </div>
 
       <div class="panel">
+        <h3>Músicas do dashboard</h3>
+        <p class="panel-hint">Envie as músicas que vão aparecer no miniplayer do dashboard (MP3, OGG, WAV ou M4A, até 15 MB cada). Dá pra escolher várias de uma vez.</p>
+        <label class="upload-label">
+          <input type="file" id="music-upload" accept=".mp3,.ogg,.wav,.m4a,audio/*" multiple hidden />
+          <span class="btn btn-ghost">Enviar músicas…</span>
+        </label>
+        <p class="upload-status" id="music-status"></p>
+        <div id="music-list"></div>
+      </div>
+
+      <div class="panel">
         <h3>Textos da página inicial</h3>
         <form id="settings-form">
           <label>Título do site
@@ -348,6 +359,6 @@
 <div class="toast" id="admin-toast"></div>
 
 <script src="/js/themes.js"></script>
-<script src="/js/admin.js?v=2"></script>
+<script src="/js/admin.js?v=3"></script>
 </body>
 </html>
