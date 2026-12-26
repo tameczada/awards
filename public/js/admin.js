@@ -195,6 +195,8 @@
       if (window.applyVotacaoFont) window.applyVotacaoFont(s.font_pair);
       renderFontSwatches(s.font_pair || 'classic');
 
+      $('dashboard-open-delay').value = s.dashboard_open_delay_seconds ?? 10;
+
       // imagem de fundo própria do dashboard
       renderDashboardBg(s.dashboard_custom_bg_url);
 
@@ -479,6 +481,15 @@
       showToast(err.message, true);
     } finally {
       els.bgUpload.value = '';
+    }
+  });
+
+  $('dashboard-open-delay').addEventListener('change', async (e) => {
+    try {
+      await api('/admin/settings', { method: 'PUT', body: JSON.stringify({ dashboard_open_delay_seconds: Number(e.target.value) }) });
+      showToast('Tempo para abrir a votação salvo!');
+    } catch (err) {
+      showToast(err.message, true);
     }
   });
 

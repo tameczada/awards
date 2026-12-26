@@ -182,6 +182,10 @@
         </div>
         <button type="button" class="link-btn" id="dashboard-token-regenerate" style="margin-top:0.8rem">Gerar novo token (invalida o link atual)</button>
 
+        <h4 style="margin:1.6rem 0 0.4rem">Abrir votação ao trocar de categoria</h4>
+        <p class="panel-hint">Ao trocar a categoria no dashboard, a votação abre depois deste tempo (em segundos). Use 0 para abrir na hora. A categoria anterior fica pausada.</p>
+        <input type="number" id="dashboard-open-delay" min="0" max="600" step="1" value="10" style="width:7rem" />
+
         <h4 style="margin:1.6rem 0 0.4rem">Imagem de fundo do dashboard</h4>
         <p class="panel-hint">Escolha a imagem que você quiser para aparecer atrás dos cards (até 5 MB).</p>
         <div class="bg-preview" id="dashboard-custom-bg-preview"></div>
@@ -359,6 +363,6 @@
 <div class="toast" id="admin-toast"></div>
 
 <script src="/js/themes.js"></script>
-<script src="/js/admin.js?v=4"></script>
+<script src="/js/admin.js?v=5"></script>
 </body>
 </html>

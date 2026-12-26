@@ -468,6 +468,10 @@
       ? `<span class="dash-countdown dash-transition" data-ends-at="${transitionEndsAt}" data-mode="transition">próxima categoria em …</span>`
       : '';
 
+    const opensHtml = cat.opens_at
+      ? `<span class="dash-countdown" data-ends-at="${cat.opens_at}" data-mode="open">votação abre em …</span>`
+      : '';
+
     let optionsHtml;
     if (cat.options.length) {
       optionsHtml = cat.options.map((o, i) => renderOption(o, i, isFocusedMode, revealed, maxVotes, staggerReveal)).join('');
@@ -493,6 +497,7 @@
             <h2>${escapeHtml(cat.name)}</h2>
             <span>${totalLabel}</span>
           </div>
+          ${opensHtml}
           ${countdownHtml}
           ${transitionHtml}
         </div>
@@ -506,13 +511,13 @@
   // sem precisar re-renderizar o grid inteiro (isso evitaria animações e
   // manteria o resto do card intacto)
   function fmtCountdown(ms, mode) {
-    if (ms <= 0) return mode === 'transition' ? 'trocando…' : 'encerrando…';
+    if (ms <= 0) return mode === 'transition' ? 'trocando…' : mode === 'open' ? 'abrindo…' : 'encerrando…';
     const totalSec = Math.floor(ms / 1000);
     const h = Math.floor(totalSec / 3600);
     const m = Math.floor((totalSec % 3600) / 60);
     const s = totalSec % 60;
     const pad = (n) => String(n).padStart(2, '0');
-    const label = mode === 'transition' ? 'próxima categoria em' : 'encerra em';
+    const label = mode === 'transition' ? 'próxima categoria em' : mode === 'open' ? 'votação abre em' : 'encerra em';
     return h > 0 ? `${label} ${h}:${pad(m)}:${pad(s)}` : `${label} ${pad(m)}:${pad(s)}`;
   }
 

@@ -287,6 +287,7 @@ async function getDashboardPayload() {
     card_size: cat.card_size,
     ends_at: cat.ends_at,
     status: computeStatus(cat),
+    opens_at: pendingOpen && pendingOpen.id === cat.id ? pendingOpen.opensAt : null,
     total_votes: total,
     options,
   };
@@ -541,7 +542,7 @@ const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const CUSTOM_COLOR_KEYS = ['gold', 'goldSoft', 'crimson', 'crimsonSoft', 'void', 'card', 'cream'];
 
 app.put('/api/admin/settings', authRequired, async (req, res) => {
-  const { site_title, site_subtitle, theme, font_pair, background_mode, background_color, custom_colors, dashboard_bg_from_card, dashboard_show_voters, dashboard_show_vote_toasts, dashboard_curtain_enabled, dashboard_curtain_sound_enabled } = req.body;
+  const { site_title, site_subtitle, theme, font_pair, background_mode, background_color, custom_colors, dashboard_bg_from_card, dashboard_show_voters, dashboard_show_vote_toasts, dashboard_curtain_enabled, dashboard_curtain_sound_enabled, dashboard_open_delay_seconds } = req.body;
   const update = { updated_at: new Date().toISOString() };
 
   if (site_title !== undefined) update.site_title = site_title;
@@ -552,6 +553,12 @@ app.put('/api/admin/settings', authRequired, async (req, res) => {
   if (dashboard_show_vote_toasts !== undefined) update.dashboard_show_vote_toasts = !!dashboard_show_vote_toasts;
   if (dashboard_curtain_enabled !== undefined) update.dashboard_curtain_enabled = !!dashboard_curtain_enabled;
   if (dashboard_curtain_sound_enabled !== undefined) update.dashboard_curtain_sound_enabled = !!dashboard_curtain_sound_enabled;
+
+  if (dashboard_open_delay_seconds !== undefined) {
+    const delay = Number(dashboard_open_delay_seconds);
+    if (!Number.isInteger(delay) || delay < 0 || delay > 600) return res.status(400).json({ error: 'Use um tempo de 0 a 600 segundos' });
+    update.dashboard_open_delay_seconds = delay;
+  }
 
   if (theme !== undefined) {
     if (!VALID_THEMES.includes(theme)) return res.status(400).json({ error: 'Tema inválido' });
@@ -1049,20 +1056,87 @@ app.get('/api/dashboard/live', dashboardTokenRequired, async (req, res) => {
 // essa mesma categoria também vira a categoria ativa pro voto via chat da
 // Twitch (!votar N) — o controle de categoria ativa vive só aqui, na página
 // do dashboard, em vez de duplicado no painel admin.
+// ===== TROCA DE CATEGORIA PELO DASHBOARD =====
+// pausa a categoria que saiu de foco e abre a que entrou, depois do tempo
+// configurado no admin (0 = na hora). Categoria encerrada não reabre.
+let pendingOpen = null; // { id, opensAt, timer }
+let focusQueue = Promise.resolve(); // trocas rápidas (setas) rodam uma de cada vez
+
+function cancelPendingOpen() {
+  if (pendingOpen) clearTimeout(pendingOpen.timer);
+  pendingOpen = null;
+}
+
+async function mustWork(query) {
+  const { data, error } = await query;
+  if (error) throw error;
+  return data;
+}
+
+async function openFocusedCategory(id) {
+  const cfg = await mustWork(supabase.from('dashboard_config').select('focused_category_id').eq('id', 1).single());
+  if (cfg.focused_category_id !== id) return; // o foco já mudou
+  const cat = await mustWork(supabase.from('categories').select('*').eq('id', id).single());
+  if (computeStatus(cat) === 'encerrada') return;
+  await mustWork(supabase.from('categories').update({ status: 'aberta', starts_at: null, paused: false }).eq('id', id));
+}
+
+async function changeFocus(id) {
+  const cfg = await mustWork(supabase.from('dashboard_config').select('focused_category_id').eq('id', 1).single());
+  const previousId = cfg.focused_category_id || null;
+  if (previousId === id) return;
+  cancelPendingOpen();
+
+  if (previousId) {
+    const { data: previous } = await supabase.from('categories').select('*').eq('id', previousId).single();
+    if (previous && computeStatus(previous) === 'aberta') {
+      await mustWork(supabase.from('categories').update({ paused: true }).eq('id', previousId));
+    }
+  }
+
+  // troca manual desliga a fila automática, pra as duas não brigarem
+  await mustWork(supabase.from('dashboard_config').update({
+    focused_category_id: id,
+    revealed: false,
+    auto_advance_enabled: false,
+    auto_advance_transition_ends_at: null,
+    updated_at: new Date().toISOString(),
+  }).eq('id', 1));
+  await mustWork(supabase.from('twitch_config').update({ active_category_id: id, updated_at: new Date().toISOString() }).eq('id', 1));
+  if (!id) return;
+
+  const cat = await mustWork(supabase.from('categories').select('*').eq('id', id).single());
+  const status = computeStatus(cat);
+  if (status === 'encerrada' || status === 'aberta') return;
+
+  const { data: settings } = await supabase.from('site_settings').select('dashboard_open_delay_seconds').eq('id', 1).single();
+  const delay = (settings && settings.dashboard_open_delay_seconds) ?? 10;
+  if (delay <= 0) {
+    await openFocusedCategory(id);
+    return;
+  }
+  const timer = setTimeout(() => {
+    focusQueue = focusQueue.then(async () => {
+      if (!pendingOpen || pendingOpen.timer !== timer) return; // foi cancelado
+      pendingOpen = null;
+      await openFocusedCategory(id);
+      broadcastDashboard({ type: 'update' });
+    }).catch((err) => console.error('Erro ao abrir a categoria:', err.message));
+  }, delay * 1000);
+  pendingOpen = { id, opensAt: new Date(Date.now() + delay * 1000).toISOString(), timer };
+}
+
 app.post('/api/dashboard/focus', dashboardTokenRequired, async (req, res) => {
-  const { category_id } = req.body;
-  const { error } = await supabase
-    .from('dashboard_config')
-    .update({ focused_category_id: category_id || null, revealed: false, updated_at: new Date().toISOString() })
-    .eq('id', 1);
-  if (error) return res.status(500).json({ error: error.message });
-  const { error: twitchErr } = await supabase
-    .from('twitch_config')
-    .update({ active_category_id: category_id || null, updated_at: new Date().toISOString() })
-    .eq('id', 1);
-  if (twitchErr) return res.status(500).json({ error: twitchErr.message });
-  broadcastDashboard({ type: 'update' });
-  res.json({ success: true });
+  const id = req.body.category_id || null;
+  const run = focusQueue.then(() => changeFocus(id));
+  focusQueue = run.catch(() => {});
+  try {
+    await run;
+    broadcastDashboard({ type: 'update' });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.post('/api/dashboard/reveal', dashboardTokenRequired, async (req, res) => {

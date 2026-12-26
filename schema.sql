@@ -62,6 +62,9 @@ alter table site_settings add column if not exists dashboard_curtain_sound_enabl
 -- imagem de fundo própria do dashboard ao vivo (enviada no painel admin)
 alter table site_settings add column if not exists dashboard_custom_bg_url text;
 
+-- segundos de espera antes de abrir a votação ao trocar de categoria no dashboard
+alter table site_settings add column if not exists dashboard_open_delay_seconds int not null default 10;
+
 -- =====================================================
 -- TABELA: dashboard_config
 -- Guarda o token de acesso do dashboard ao vivo (link do
